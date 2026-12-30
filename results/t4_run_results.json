@@ -1,0 +1,40 @@
+{
+ "device": "Tesla T4",
+ "steps": 2500,
+ "tokens_per_model": 40960000,
+ "kv_numbers_per_token": {
+  "GPT (full K and V, every head)": 4608,
+  "DeepSeek MLA (c_kv + RoPE key)": 960
+ },
+ "models": {
+  "GPT": {
+   "total_params": 12297984,
+   "active_params": 12297984,
+   "mtp_params": 0,
+   "final_val_loss": 1.94934101998806,
+   "final_val_ppl": 7.024057341748496,
+   "minutes": 25.506136095523836,
+   "tok_per_s": 26764.801242099635,
+   "last_load": null
+  },
+  "DeepSeek": {
+   "total_params": 23971584,
+   "active_params": 11806464,
+   "mtp_params": 1968320,
+   "final_val_loss": 1.7934317320585251,
+   "final_val_ppl": 6.0100419710501205,
+   "minutes": 43.350975676377615,
+   "tok_per_s": 15747.434857613589,
+   "last_load": [
+    0.12445068359375,
+    0.12445068359375,
+    0.119964599609375,
+    0.1331787109375,
+    0.13018798828125,
+    0.11962890625,
+    0.12200927734375,
+    0.126129150390625
+   ]
+  }
+ }
+}
