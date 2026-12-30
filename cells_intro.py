@@ -14,7 +14,7 @@ DeepSeek-V2 and DeepSeek-V3 changed three parts of the standard GPT recipe. This
 
 Both models see the same tokens in the same order, with the same optimizer, schedule and number of steps. The DeepSeek model is matched to the GPT on **active** parameters per token (the compute each token pays for), not on total parameters, because matching active parameters is what makes a Mixture of Experts worth having.
 
-Runtime on a free Colab T4: under an hour for both models together. The DeepSeek model is the slower of the two, because this simple code runs its experts one after another.
+Runtime on a free Colab T4: under an hour for both models together. (Our measured run took 25 minutes for the GPT and 43 minutes for the DeepSeek model in bf16, which a T4 only emulates; the notebook now uses fp16 on a T4, which is faster.) The DeepSeek model is the slower of the two, because this simple code runs its experts one after another.
 
 > **Before running:** `Runtime → Change runtime type → T4 GPU`. Then `Runtime → Run all`.
 
@@ -41,7 +41,9 @@ SEED = 1337
 random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED)
 
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
-if device == 'cuda' and torch.cuda.is_bf16_supported():
+# bf16 only on GPUs with native support (compute capability 8.0+: A100, L4, H100).
+# torch.cuda.is_bf16_supported() also says True on a T4, where bf16 is only emulated and slow.
+if device == 'cuda' and torch.cuda.get_device_capability()[0] >= 8:
     autocast_dtype = torch.bfloat16
 elif device == 'cuda':
     autocast_dtype = torch.float16            # T4: fp16 + GradScaler

@@ -171,16 +171,27 @@ for prompt in ['Once upon a time', 'Tom and Lily went to the park', 'The little 
 
 END = r'''## What to take away, and what to try
 
-- **MLA** cuts the KV cache by about 5 times here while every head keeps its own keys and values. At 6 layers and 256 tokens that hardly matters; at DeepSeek-V3's 61 layers and 128,000-token contexts it decides how many users fit on a GPU.
-- **DeepSeekMoE** stores about twice the GPT's parameters but runs about the same number per token. Whether that extra capacity shows up as lower loss depends on scale: on a 40M-token toy run the gap is small, and the routed experts pay a speed cost in this simple loop-over-experts code. Real MoE systems use fused kernels and spread experts across GPUs.
-- **Bias balancing** keeps every expert in use without adding a term to the loss.
-- **MTP** gives each position a second target. Its benefit in DeepSeek-V3 was measured at much larger scale; at this size, check the results table rather than assuming it helps.
+Our run on one T4 GPU (2,500 steps, 41M tokens per model, the same batches for both):
+
+| | GPT | DeepSeek-style |
+|---|---|---|
+| Parameters stored | 12.30M | 23.97M (+1.97M MTP, training only) |
+| Parameters used per token | 12.30M | 11.81M |
+| Final validation loss | 1.949 (perplexity 7.02) | 1.793 (perplexity 6.01) |
+| KV cache per token, 6 layers | 4,608 numbers | 960 numbers (4.8x smaller) |
+| Training time (bf16 run, before the fp16 fix) | 25.5 min | 43.4 min |
+
+- **The DeepSeek-style model reached a 0.156 lower validation loss while running fewer parameters per token.** It got there sooner as well: its loss at step 1,250 (2.00) is about the GPT's loss at step 2,000.
+- **This one run does not say which part did it.** Besides MLA, MoE and MTP, the DeepSeek model also uses RoPE, RMSNorm and SwiGLU, which the plain GPT does not. The experiments below separate them.
+- **MLA** cut the KV cache by 4.8 times while every head keeps its own keys and values, and decoding from the small cache matches the full forward pass. At 6 layers and 256 tokens that hardly matters; at DeepSeek-V3's 61 layers and 128,000-token contexts it decides how many users fit on a GPU.
+- **Bias balancing** brought every expert to between 12.0% and 13.3% of the routed tokens within a few hundred steps, without any extra term in the loss.
+- **The cost is speed:** this simple code runs the experts one after another, so the DeepSeek model trained at 59% of the GPT's tokens per second. Real MoE systems use fused kernels and spread experts across GPUs.
 
 Things worth trying:
 
-1. Set `mtp=False` in `DSConfig` and rerun the DeepSeek model alone. How much of the difference was MTP?
-2. Set `bias_speed=0.0` and watch the expert-load plot collapse onto a few experts.
-3. Raise `n_routed` to 16 and lower `expert_hidden` to 176: the same active compute, finer experts.
+1. Set `mtp=False` in `DSConfig` and rerun the DeepSeek model alone. How much of the gain was MTP?
+2. Set `n_routed=1, n_shared=1, top_k=1, expert_hidden=512` to turn MoE into a dense SwiGLU of similar size. How much was MoE?
+3. Set `bias_speed=0.0` and watch the expert-load plot collapse onto a few experts.
 4. Lower `kv_rank` to 64 or 32. When does the cache saving start to cost loss?
 
 *Vizuara AI Labs · Build SLM from Scratch*'''

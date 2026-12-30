@@ -21,12 +21,14 @@ app = modal.App("slm-deepseek-components", image=image)
 
 
 @app.function(gpu="T4", timeout=TIMEOUT_S)
-def execute() -> dict:
+def execute(smoke: bool = False) -> dict:
+    import os
     import subprocess
 
     cmd = ["jupyter", "nbconvert", "--to", "notebook", "--execute",
            f"--ExecutePreprocessor.timeout={TIMEOUT_S}", "--output", "executed.ipynb", NB_NAME]
-    proc = subprocess.run(cmd, cwd="/work", capture_output=True, text=True)
+    env = {**os.environ, "SMOKE": "1" if smoke else "0"}
+    proc = subprocess.run(cmd, cwd="/work", capture_output=True, text=True, env=env)
     out = {"returncode": proc.returncode, "log": proc.stderr[-4000:]}
     for name in ("executed.ipynb", "out/results.json"):
         path = Path("/work") / name
@@ -35,10 +37,10 @@ def execute() -> dict:
 
 
 @app.local_entrypoint()
-def main():
-    res = execute.remote()
+def main(smoke: bool = False):
+    res = execute.remote(smoke)
     print(res["log"])
-    dest = HERE / "runs"
+    dest = HERE / ("runs_smoke" if smoke else "runs")
     dest.mkdir(exist_ok=True)
     for name in ("executed.ipynb", "out/results.json"):
         if res[name] is not None:
